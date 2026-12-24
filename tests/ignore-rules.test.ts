@@ -55,7 +55,7 @@ test('the file tree marks what .gitignore covers', async () => {
     const collect = (nodes: TreeNode[]) => {
         for (const node of nodes) {
             if (node.isIgnored) ignored.push(node.path);
-            collect(node.children ?? []);
+            else collect(node.children ?? []);
         }
     };
     collect(await scanDirectory(dir, dir));
