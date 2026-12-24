@@ -5,6 +5,7 @@ import { templates, type CodebaseTemplate } from '$lib/templates';
 
 // ADD THIS:
 import { logDebug } from '$lib/server/logger.js';
+import { createIgnoreChecker } from '$lib/gitignore';
 
 // --- ADD THIS CONSTANT ---
 
@@ -677,6 +678,8 @@ export async function processFiles(config: ProcessConfig): Promise<ProcessResult
         // We also need a set of relative paths that are included, to pass to the Tree Generator for the [✓] indicators
         const includedRelativePaths = new Set<string>();
 
+        const isGitIgnored = createIgnoreChecker(sourceRoot);
+
         for (const fullPath of allCandidates) {
             // FIX: Robust normalization. Replace ALL backslashes with forward slashes explicitly.
             // .split(path.sep) relies on the string containing the OS separator, which might not be true if path methods mix them.
@@ -686,7 +689,8 @@ export async function processFiles(config: ProcessConfig): Promise<ProcessResult
             // If templates are active, default state depends on extension match.
             // If the file extension is NOT in the template, it is Ignored By Default.
             // BUT, if the user has a Rule saying "Include", isFileIncluded will return true.
-            let isIgnoredByDefault = false;
+            // A file covered by .gitignore is also ignored by default, as the tree in the UI shows it.
+            let isIgnoredByDefault = isGitIgnored(relPath);
             if (activeTemplates.length > 0) {
                 const ext = path.extname(fullPath).toLowerCase();
                 if (!validExtensions.has(ext)) isIgnoredByDefault = true;

@@ -3,6 +3,7 @@ import path from 'path';
 
 // ADD THIS:
 import { logDebug } from '$lib/server/logger.js';
+import { createIgnoreChecker } from '$lib/gitignore';
 
 export interface TreeNode {
     name: string;
@@ -71,7 +72,8 @@ export async function scanDirectory(
     currentDir: string,
     depth: number = 0,
     additionalIgnores: string[] = [],
-    isLazyLoadRoot: boolean = false // <--- NEW PARAMETER
+    isLazyLoadRoot: boolean = false, // <--- NEW PARAMETER
+    isGitIgnored = createIgnoreChecker(rootDir, additionalIgnores)
 ): Promise<TreeNode[]> {
     logDebug(`Scanning directory: ${currentDir} (Depth: ${depth})`);
 
@@ -107,17 +109,6 @@ export async function scanDirectory(
 
     // -------------------------------------------
 
-    // Merge passed ignores with local .gitignore...
-    const activeIgnores = [...additionalIgnores];
-    const gitIgnorePath = path.join(currentDir, '.gitignore');
-    try {
-        const gitIgnoreContent = await fs.readFile(gitIgnorePath, 'utf-8');
-        gitIgnoreContent.split('\n').forEach(line => {
-            const l = line.trim();
-            if (l && !l.startsWith('#')) activeIgnores.push(l);
-        });
-    } catch (e) { }
-
     // Sort: Folders first, then files
     entries.sort((a, b) => {
         if (a.isDirectory() && !b.isDirectory()) return -1;
@@ -131,29 +122,7 @@ export async function scanDirectory(
         const normalizedRelPath = relPath.split(path.sep).join('/');
         const isDirectory = entry.isDirectory();
 
-        // Check simple ignore logic (System files)...
-        let isIgnored = isSystemIgnored(entry.name);
-        if (!isIgnored) {
-            isIgnored = activeIgnores.some(pattern => {
-                // ... existing regex logic ...
-                let p = pattern.trim();
-                if (!p || p.startsWith('#')) return false;
-                if (p.startsWith('!')) return false;
-                p = p.replace(/\\/g, '/');
-                const isDirPattern = p.endsWith('/');
-                if (isDirPattern) {
-                    p = p.slice(0, -1);
-                    if (!isDirectory) return false;
-                }
-                if (p.startsWith('*')) return entry.name.endsWith(p.slice(1));
-                if (p.startsWith('/')) {
-                    const clean = p.slice(1);
-                    return normalizedRelPath === clean || normalizedRelPath.startsWith(clean + '/');
-                }
-                if (!p.includes('/')) return entry.name === p;
-                return normalizedRelPath === p || normalizedRelPath.startsWith(p + '/');
-            });
-        }
+        const isIgnored = isSystemIgnored(entry.name) || isGitIgnored(normalizedRelPath, isDirectory);
 
         // --- MASSIVE & MEDIA CHECKS ---
 
@@ -171,7 +140,7 @@ export async function scanDirectory(
             } else {
                 // Recurse normally
                 // Pass false for isLazyLoadRoot because children of the lazy load root are not exempt
-                children = await scanDirectory(rootDir, fullPath, depth + 1, activeIgnores, false);
+                children = await scanDirectory(rootDir, fullPath, depth + 1, additionalIgnores, false, isGitIgnored);
             }
         } else {
             // Check File Size
