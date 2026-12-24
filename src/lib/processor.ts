@@ -1053,6 +1053,8 @@ async function mergeFiles(
     }
 
     // --- STANDARD SPLIT MODE ---
+    const indexHeaderFor = (paths: string[]) => "--- INDEX ---\n" + paths.join('\n') + "\n" + "-".repeat(30) + "\n\n";
+
     const standardFiles: { relPath: string, fullText: string }[] = [];
     const multipartFiles: { relPath: string, content: string }[] = [];
 
@@ -1060,7 +1062,7 @@ async function mergeFiles(
         const header = `\n${'='.repeat(50)}\nFile: ${file.relPath}\n${'='.repeat(50)}\n\n`;
         const fullText = header + file.content + "\n\n";
 
-        if (fullText.length > maxChars) {
+        if (indexHeaderFor([file.relPath]).length + fullText.length > maxChars) {
             multipartFiles.push(file);
         } else {
             standardFiles.push({ relPath: file.relPath, fullText });
@@ -1074,7 +1076,7 @@ async function mergeFiles(
     const flushBuffer = async () => {
         if (currentBuffer.length === 0) return;
         const filename = `Source-${fileIndex} (${currentBufferIndex.length} Files).txt`;
-        const indexHeader = "--- INDEX ---\n" + currentBufferIndex.join('\n') + "\n" + "-".repeat(30) + "\n\n";
+        const indexHeader = indexHeaderFor(currentBufferIndex);
         await fs.writeFile(path.join(outputDir, filename), indexHeader + currentBuffer, 'utf-8');
         createdFiles.push(filename);
         fileIndex++;
@@ -1083,7 +1085,8 @@ async function mergeFiles(
     };
 
     for (const item of standardFiles) {
-        if (currentBuffer.length + item.fullText.length > maxChars) {
+        const indexLength = indexHeaderFor([...currentBufferIndex, item.relPath]).length;
+        if (indexLength + currentBuffer.length + item.fullText.length > maxChars) {
             await flushBuffer();
         }
         currentBuffer += item.fullText;
@@ -1106,11 +1109,11 @@ async function mergeFiles(
 
             // Construct Headers to calculate TRUE available space
             const partStr = `${file.relPath} (Part ${part}/${estimatedParts})`;
-            const indexHeader = "--- INDEX ---\n" + partStr + "\n" + "-".repeat(30) + "\n\n";
+            const indexHeader = indexHeaderFor([partStr]);
             const fileHeader = `\n${'='.repeat(50)}\nFile: ${partStr}\n${'='.repeat(50)}\n\n`;
             
             // Total overhead for this file
-            const totalOverhead = indexHeader.length + fileHeader.length;
+            const totalOverhead = indexHeader.length + fileHeader.length + 2; // + the blank line at the end
             const availableSpace = maxChars - totalOverhead;
 
             // Safety: If maxChars is too small for headers
