@@ -998,7 +998,7 @@ async function scanFiles(rootDir: string, currentDir: string, extensions: string
         if (isIgnored) continue;
 
         if (entry.isDirectory()) {
-            results = results.concat(await scanFiles(rootDir, fullPath, extensions, ignores));
+            results = results.concat(await scanFiles(rootDir, fullPath, extensions, ignores, includeBinaries));
         } else {
             const ext = path.extname(entry.name).toLowerCase();
 
