@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import open from 'open';
 import { randomUUID } from 'crypto';
+import { serverEnv } from './server-env.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Adjust path to point to the built server
@@ -92,18 +93,7 @@ async function startServer() {
     const stdioConfig = (isAuto && !isDebug) ? ['ignore', 'ignore', 'inherit'] : 'inherit';
 
     const server = spawn('node', [serverPath], {
-        env: {
-            ...process.env,
-            PORT: PORT.toString(),
-            TXT_FORGE_CWD: USER_CWD,
-            ORIGIN: `http://localhost:${PORT}`,
-            FORGE_SESSION_ID: SESSION_ID,
-            node_env: 'production',
-            TXT_FORGE_DEBUG: isDebug ? 'true' : 'false'
-            // REMOVED TXT_FORGE_SINGLE from env. 
-            // We now pass strict control flags via the API body for auto mode.
-            // UI mode ignores them completely.
-        },
+        env: serverEnv({ port: PORT, cwd: USER_CWD, sessionId: SESSION_ID, debug: isDebug }),
         stdio: stdioConfig
     });
 
