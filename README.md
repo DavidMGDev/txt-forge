@@ -68,8 +68,8 @@ txt-forge -a --custom "C:/Users/Dev/Desktop/MyContext"
 # Short alias:
 txt-forge -a -c "./my-output"
 
-# Include ignored files (like package-lock.json) in the Source Tree map
-# (Useful for giving AI context on dependencies without including the file content)
+# Leave files that are not exported (like package-lock.json) out of the Source Tree map
+# (By default the map lists them, marked [-])
 txt-forge -a --ignore
 # Short alias:
 txt-forge -a -i
@@ -95,8 +95,9 @@ TXT-Forge creates a folder (default: TXT-Forge/) containing:
 Issues and Pull Requests are welcome!
 
 1. Clone the repo
-2. Run `npm install`
-3. Run `npm run dev` to start the development server
+2. Run `pnpm install`
+3. Run `pnpm dev` to start the development server
+4. Run `pnpm test` before opening a Pull Request
 
 ## 📝 License
 
